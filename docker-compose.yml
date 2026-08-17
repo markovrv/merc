@@ -1,0 +1,12 @@
+services:
+  merc:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-18826}:5000"
+    volumes:
+      # .env не копируется в образ — только пробрасывается с хоста (не read-only:
+      # приложение само дописывает туда APP_SECRET_KEY при первом запуске).
+      - ./.env:/app/.env
+      # Кэш товаров ККМ (неделя TTL) — переживает пересборку/перезапуск контейнера.
+      - ./wares_cache.json:/app/wares_cache.json

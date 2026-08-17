@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Товары ККМ — Incotex</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://unpkg.com/jsbarcode/dist/JsBarcode.all.min.js"></script>
+<style>
+  :root {
+    --accent:#059669; --accent-strong:#047857; --accent-soft:#e7f6f0; --accent-text:#065f46;
+    --primary:#334155; --primary-strong:#1e293b;
+    --bg:#f8fafc; --surface:#ffffff; --border:#e6e8ea;
+    --text:#0f172a; --text-muted:#475569; --text-faint:#64748b;
+    --danger:#dc2626; --danger-strong:#b91c1c; --danger-soft:#fef2f2; --danger-border:#fecdd3;
+    --warn:#b45309; --warn-soft:#fffbeb; --warn-border:#fde68a; --warn-strong:#92400e;
+    --ok-bg:#ecfdf5; --ok-text:#065f46;
+    --focus:#334155;
+    --radius:10px; --radius-sm:6px;
+    --font-sans:"Fira Sans",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+    --font-mono:"Fira Code",ui-monospace,SFMono-Regular,Consolas,monospace;
+    --shadow:0 1px 2px rgba(15,23,42,.05), 0 1px 3px rgba(15,23,42,.06);
+    --shadow-lg:0 12px 40px rgba(15,23,42,.22);
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:var(--font-sans);
+         background:var(--bg); color:var(--text); font-size:15px; line-height:1.5;
+         -webkit-font-smoothing:antialiased; }
+  .wrap { max-width:1180px; margin:0 auto; padding:20px 16px; }
+  .appbar { margin-bottom:16px; }
+  .appbar-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:14px 18px; }
+  .appbar-row + .appbar-row { border-top:1px solid var(--border); }
+  .site-nav { justify-content:space-between; }
+  .site-nav-brand { display:flex; align-items:baseline; gap:10px; }
+  .site-nav-brand h1 { margin:0; font-size:20px; line-height:1.2; font-weight:600; }
+  .site-nav-links { display:flex; align-items:center; gap:24px; flex-wrap:wrap; row-gap:10px; }
+  .nav-link { background:transparent; border:0; padding:6px 1px; font-size:15px; font-weight:600;
+              color:var(--text-muted); cursor:pointer; position:relative; font-family:inherit; }
+  .nav-link:hover:not(:disabled) { color:var(--text); }
+  .nav-link:disabled { opacity:.4; cursor:not-allowed; }
+  .nav-link::after { content:""; position:absolute; left:0; right:0; bottom:-3px; height:2px;
+                      background:var(--accent); transform:scaleX(0); transition:transform .15s ease; }
+  .nav-link:hover:not(:disabled)::after { transform:scaleX(1); }
+  .nav-link-warn { color:var(--warn-strong); }
+  .nav-link-warn::after { background:var(--warn); }
+  .nav-link-danger { color:var(--danger); }
+  .nav-link-danger::after { background:var(--danger); }
+  .nav-link-active { color:var(--text); }
+  .nav-link-active::after { transform:scaleX(1); }
+  input[type=text], input[type=number], input[type=password], select, textarea {
+    padding:9px 11px; border:1px solid var(--border); border-radius:var(--radius-sm);
+    font-size:15px; width:100%; background:var(--surface); color:var(--text);
+    transition:border-color .12s ease, box-shadow .12s ease; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--focus);
+    box-shadow:0 0 0 3px rgba(51,65,85,.15); }
+  .btn:focus-visible, button:focus-visible, a:focus-visible, input:focus-visible {
+    outline:2px solid var(--focus); outline-offset:2px; }
+  .toolbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .toolbar input.search { flex:1 1 220px; max-width:340px; }
+  .btn { border:0; border-radius:var(--radius-sm); padding:9px 15px; cursor:pointer; font-size:14px;
+         font-weight:600; min-height:38px; line-height:1.2;
+         transition:background .15s ease, color .15s ease, border-color .15s ease,
+                    transform .06s ease, box-shadow .15s ease; }
+  .btn:active { transform:translateY(1px); }
+  .btn:disabled { opacity:.5; cursor:not-allowed; transform:none; }
+  .btn-primary { background:var(--accent); color:#fff; box-shadow:0 1px 2px rgba(5,150,105,.35); }
+  .btn-primary:hover { background:var(--accent-strong); }
+  .btn-ghost { background:var(--surface); border:1px solid var(--border); color:var(--text); }
+  .btn-ghost:hover { border-color:var(--accent); color:var(--accent-text); background:var(--accent-soft); }
+  .btn-danger { background:var(--danger); color:#fff; }
+  .btn-danger:hover { background:var(--danger-strong); }
+  .btn-danger-ghost { background:transparent; border:1px solid transparent; color:var(--danger); }
+  .btn-danger-ghost:hover { background:var(--danger-soft); border-color:var(--danger-border); }
+  .btn-warn { background:var(--warn-soft); border:1px solid var(--warn-border); color:var(--warn-strong); }
+  .btn-warn:hover { background:#fef3c7; border-color:var(--warn); }
+  .btn-sm { padding:5px 9px; font-size:13px; min-height:30px; font-weight:500; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+          box-shadow:var(--shadow); overflow:hidden; }
+  .auth-screen { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .auth-card { width:100%; max-width:360px; padding:30px 26px; }
+  .auth-card h1 { margin:0 0 4px; font-size:20px; font-weight:600; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:9px 11px; border-bottom:1px solid var(--border); }
+  th { background:#f1f5f9; font-weight:600; color:var(--text-muted); white-space:nowrap;
+       position:sticky; top:0; z-index:1; }
+  td { white-space:nowrap; }
+  td.wrap { white-space:normal; min-width:150px; }
+  .num { font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
+  tr:hover td { background:#f8fafc; }
+  .right { text-align:right; }
+  .badge { display:inline-block; padding:2px 9px; border-radius:12px; background:var(--accent-soft);
+           font-size:12px; color:var(--accent-text); white-space:nowrap; }
+  .badge-ok { background:var(--ok-bg); color:var(--ok-text); font-size:13px; padding:4px 12px; }
+  .actions button { margin-left:4px; }
+  .muted { color:var(--text-faint); }
+  .error { background:#fdecea; color:var(--danger); border:1px solid #f5c6c0; padding:11px 13px;
+           border-radius:var(--radius); margin-bottom:12px; font-weight:500; }
+  .count { font-size:13px; color:var(--text-faint); }
+  .device-info { display:flex; flex-wrap:wrap; gap:16px 28px; margin:0; }
+  .device-info div { min-width:0; }
+  .device-info dt { font-size:12px; text-transform:uppercase; letter-spacing:.04em;
+                    color:var(--text-faint); margin-bottom:3px; }
+  .device-info dd { margin:0; font-weight:600; font-size:14px; }
+  .status-line { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-muted); }
+  .status-dot { width:7px; height:7px; border-radius:50%; background:var(--accent); flex:0 0 auto;
+                box-shadow:0 0 0 3px var(--accent-soft); }
+  .status-dot-offline { background:var(--text-faint); box-shadow:0 0 0 3px var(--bg); }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .spinner-ring { display:inline-block; width:20px; height:20px; margin-right:10px; vertical-align:-5px;
+                  border:2.5px solid var(--border); border-top-color:var(--accent);
+                  border-radius:50%; animation:spin .7s linear infinite; }
+  .mobile-actionbar { display:none; }
+  .modal-back { position:fixed; inset:0; background:rgba(16,24,40,.45); display:flex; align-items:flex-start;
+                justify-content:center; padding:28px 12px; z-index:50; overflow:auto; }
+  .modal { background:var(--surface); border-radius:12px; width:100%; max-width:760px; padding:22px;
+           box-shadow:var(--shadow-lg); }
+  .modal h2 { margin:0 0 16px; font-size:22px; color:var(--text); }
+  .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:14px; }
+  .grid .full { grid-column:1 / -1; }
+  .field label { display:block; font-size:13px; color:var(--text-muted); margin-bottom:5px; font-weight:500; }
+  .field-hint { font-size:12px; color:var(--text-faint); margin-top:5px; }
+  .modal-actions { display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; margin-top:20px; }
+  .spinner { color:var(--text-muted); padding:34px; text-align:center; }
+  .accordion { margin-top:16px; border:1px solid var(--border); border-radius:var(--radius-sm); }
+  .accordion summary { cursor:pointer; padding:10px 12px; font-size:14px; font-weight:600;
+                       color:var(--text-muted); list-style:none; user-select:none; }
+  .accordion summary::-webkit-details-marker { display:none; }
+  .accordion summary::before { content:"▸ "; color:var(--accent); }
+  .accordion[open] summary::before { content:"▾ "; }
+  .accordion summary:focus-visible { outline:2px solid var(--focus); outline-offset:2px; border-radius:var(--radius-sm); }
+  .accordion-body { padding:4px 12px 14px; }
+  .field-row { display:flex; gap:8px; }
+  .field-row input { flex:1; min-width:0; }
+  .gen-btn { flex-shrink:0; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; padding:7px 10px; }
+  .barcode-box { display:flex; justify-content:center; background:#fff;
+                 border:1px solid var(--border); border-radius:var(--radius-sm); padding:14px; }
+  .barcode-box svg { max-width:100%; height:auto; }
+  .barcode-num { text-align:center; font-family:var(--font-mono); font-size:16px; font-weight:600;
+                 margin-top:12px; letter-spacing:2px; font-variant-numeric:tabular-nums; }
+  .table-scroll { overflow-x:auto; }
+  .scale-card { padding:16px; }
+  .scale-toolbar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;
+                    gap:12px; margin-bottom:14px; }
+  .scale-toolbar h2 { margin:0 0 2px; font-size:18px; font-weight:600; }
+  .scale-toolbar-actions { display:flex; gap:8px; flex-wrap:wrap; }
+  .cell-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(112px,1fr)); gap:10px; }
+  .cell { position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:3px;
+          min-height:92px; padding:10px; border:1px solid var(--border); border-radius:var(--radius-sm);
+          background:var(--surface); cursor:pointer; text-align:left; font-family:inherit;
+          transition:border-color .12s ease, box-shadow .12s ease, background .12s ease; }
+  .cell:hover:not(:disabled) { border-color:var(--accent); }
+  .cell:disabled { cursor:not-allowed; opacity:.7; }
+  .cell-num { font-family:var(--font-mono); font-size:12px; color:var(--text-faint);
+              font-variant-numeric:tabular-nums; }
+  .cell-hint { color:var(--text-faint); font-size:13px; margin-top:auto; }
+  .cell-name { font-size:13px; font-weight:600; line-height:1.25; }
+  .cell-price { font-family:var(--font-mono); font-size:13px; font-weight:600;
+                color:var(--accent-text); margin-top:auto; }
+  .cell-status { position:absolute; top:8px; right:8px; font-size:12px; line-height:1; font-weight:700; }
+  .cell-empty { border-style:dashed; background:var(--bg); }
+  .cell-stale { background:var(--warn-soft); border-color:var(--warn-border); }
+  .cell-stale .cell-status { color:var(--warn-strong); }
+  .cell-synced .cell-status { color:var(--accent); }
+  .cell-orphan { background:var(--bg); border-style:dashed; }
+  .cell-orphan .cell-status { color:var(--text-faint); }
+  .cell-selected { box-shadow:0 0 0 2px var(--accent); border-color:var(--accent); }
+  .cell-spinner { position:absolute !important; inset:0; margin:auto !important;
+                   width:18px !important; height:18px !important; }
+  .assign-list { max-height:340px; overflow-y:auto; display:flex; flex-direction:column; gap:4px; margin:4px 0; }
+  .assign-item { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%;
+                 background:transparent; border:1px solid var(--border); border-radius:var(--radius-sm);
+                 padding:9px 12px; cursor:pointer; text-align:left; font-family:inherit; font-size:14px; }
+  .assign-item:hover { border-color:var(--accent); background:var(--accent-soft); }
+  .cmd-list { max-height:400px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; margin:4px 0; }
+  .cmd-row { display:flex; align-items:center; justify-content:space-between; gap:10px;
+             padding:9px 12px; border:1px solid var(--border); border-radius:var(--radius-sm); }
+  .cmd-row-main { display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .cmd-row-title { font-size:13px; font-weight:600; }
+  .cmd-row-meta { font-size:12px; color:var(--text-faint); }
+  .cmd-status { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; flex:0 0 auto; }
+  .cmd-status-pending { color:var(--warn-strong); }
+  .cmd-status-sent { color:var(--accent-text); }
+  .cmd-status-done { color:var(--text-faint); }
+  @media (max-width:640px) {
+    html, body { overflow-x:hidden; }
+    .grid { grid-template-columns:1fr; }
+    .btn, .btn-sm { min-height:44px; }
+    td { white-space:normal; }
+    .table-scroll { overflow-x:visible; }
+    .appbar-row { padding:12px 14px; }
+    .wrap { padding:14px 12px calc(78px + env(safe-area-inset-bottom)) 12px; }
+    .field-row { flex-wrap:wrap; }
+    .field-row .gen-btn { width:100%; }
+    .scale-card { padding:12px; }
+    .scale-toolbar { flex-direction:column; align-items:stretch; }
+    .cell-grid { grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; }
+    .mobile-actionbar { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:45;
+      gap:8px; background:var(--surface); border-top:1px solid var(--border);
+      box-shadow:0 -6px 18px rgba(15,23,42,.1);
+      padding:8px 10px calc(8px + env(safe-area-inset-bottom)); }
+    .mobile-actionbar .btn { flex:1; display:flex; flex-direction:column; align-items:center;
+      justify-content:center; gap:3px; min-height:52px; padding:6px 4px; font-size:12px; }
+    .mobile-actionbar .btn svg { width:19px; height:19px; }
+    /* Карточка-обёртка списка товаров: сами строки уже карточки — вложенная рамка лишняя */
+    .wares-card { background:transparent; border:0; box-shadow:none; border-radius:0; overflow:visible; }
+    /* Таблица товаров — карточки */
+    .wares table, .wares tbody { display:block; }
+    .wares thead { display:none; }
+    .wares tbody { display:flex; flex-direction:column; gap:10px; padding:6px 0; }
+    .wares tr { display:grid; grid-template-columns:auto 1fr;
+                grid-template-areas:"name name" "code shk" "meas price" "act act";
+                column-gap:12px; row-gap:5px; border:1px solid var(--border);
+                border-radius:12px; padding:12px; background:var(--surface); box-shadow:var(--shadow); }
+    .wares td { display:block; width:100%; border:0; padding:0; white-space:normal; }
+    .wares td::before { content:attr(data-label); display:block; color:var(--text-faint);
+                        font-size:12px; margin-bottom:2px; }
+    .wares td.wrap { min-width:0; }
+    .wares td[data-label="Наименование"] { grid-area:name; font-size:16px; font-weight:600; }
+    .wares td[data-label="Наименование"]::before { content:none; }
+    .wares td[data-label="Код"] { grid-area:code; font-size:12px; color:var(--text-faint); }
+    .wares td[data-label="Код"]::before { content:"Код "; display:inline; margin:0; }
+    .wares td[data-label="ШК"] { grid-area:shk; font-size:12px; color:var(--text-faint); }
+    .wares td[data-label="ШК"]::before { content:"ШК "; display:inline; margin:0; }
+    .wares td[data-label="Мера"] { grid-area:meas; font-size:13px; color:var(--text-muted); align-self:end; }
+    .wares td[data-label="Мера"]::before { content:"Мера "; display:inline; margin:0; }
+    .wares td[data-label="Цена"] { grid-area:price; font-size:18px; font-weight:700;
+                                    color:var(--accent-text); align-self:end; }
+    .wares td[data-label="Цена"]::before { content:none; }
+    .wares td.actions { grid-area:act; display:flex; justify-content:flex-end; gap:8px;
+                        border-top:1px solid var(--border); padding-top:10px; margin-top:4px; }
+    .wares td.actions::before { content:""; }
+    .wares td.actions .btn { flex:1; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    * { transition:none !important; animation:none !important; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap" id="root"></main>
+<script type="text/babel">
+const { useState, useEffect, useMemo, useRef } = React;
+
+// Поля формы в логическом порядке. price — в рублях (строкой), в БД — копейки.
+const FIELDS_ALL = [
+  { key:"name",      label:"Имя",            type:"text" },
+  { key:"code",      label:"Код (PLU)",      type:"text" },
+  { key:"barcode",   label:"Штрихкод",       type:"text" },
+  { key:"price",     label:"Цена (руб)",     type:"text", full:false },
+  { key:"undivided", label:"Штучный",        type:"select" },
+  { key:"measureUnit",label:"Мера кол-ва",   type:"select" },
+];
+const FIELDS_EXTRA = [
+  { key:"section",   label:"Отдел",          type:"select" },
+  { key:"typeCode",  label:"Тип",            type:"select" },
+  { key:"taxSystem", label:"Налогообложение",type:"select" },
+  { key:"taxCode",   label:"НДС",            type:"select" },
+  { key:"agentNum",  label:"Плат.агент",     type:"select" },
+  { key:"alcohol",   label:"Алкоголь ФСМ",   type:"select" },
+  { key:"jewelry",   label:"Ювел.украшение", type:"select" },
+  { key:"exciseAmount", label:"Сумма акциза",type:"text" },
+  { key:"customsDeclaration", label:"Рег. номер ТД", type:"text", full:true },
+  { key:"countryOfOrigin", label:"ОКСИМ страны", type:"text" },
+  { key:"partsCount",label:"Кол. частей",    type:"text" },
+  { key:"partPrice", label:"Цена 1 части",   type:"text" },
+];
+
+function kopToRub(kop){
+  if (kop===null || kop===undefined) return "";
+  const k=Number(kop); const r=Math.floor(k/100); const c=Math.abs(k%100);
+  return r.toLocaleString("ru-RU") + "," + String(c).padStart(2,"0");
+}
+function rubToKop(s){
+  if (!s) return null;
+  let t=String(s).replace(/\s/g,"").replace(",",".");
+  if (!t) return null;
+  const n=parseFloat(t); if (isNaN(n)) return null;
+  return Math.round(n*100);
+}
+
+function fmtDateTime(iso){
+  if (!iso) return "нет данных";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso);
+  return d.toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric",
+                                      hour:"2-digit", minute:"2-digit", second:"2-digit" });
+}
+
+const COMMAND_LABELS = {
+  upload_plu: "Запись товара на весы",
+  download_plu: "Запрос содержимого ячейки",
+  get_status: "Запрос статуса",
+  get_total_sales: "Запрос итогов продаж",
+  reset_total_sales: "Сброс итогов продаж",
+  send_message: "Отправка сообщения",
+};
+function describeCommand(cmdStr){
+  try{
+    const c = JSON.parse(cmdStr);
+    const label = COMMAND_LABELS[c.action] || c.action || "—";
+    let detail = "";
+    if (c.action==="upload_plu" && Array.isArray(c.data) && c.data[0]) {
+      detail = `№${c.data[0].number} «${c.data[0].name1}»`;
+    } else if (c.action==="download_plu" && Array.isArray(c.data)) {
+      detail = `№${c.data.join(", ")}`;
+    }
+    return { label, detail };
+  }catch(e){ return { label: cmdStr, detail:"" }; }
+}
+
+function decode(selects, key, value){
+  if (selects && selects[key] && value!==null && value!==undefined && value!=="") {
+    return selects[key][String(value)] ?? value;
+  }
+  return value;
+}
+
+// Штрихкод товара ККМ (1-6 цифр) -> код ячейки весов (дополняется нулями слева до 6 знаков).
+function shortCode(barcode){
+  const s = String(barcode||"").trim();
+  if (!/^\d{1,6}$/.test(s)) return null;
+  return s.padStart(6,"0");
+}
+
+// ---------- Иконки нижней панели (мобильный) ----------
+const iconProps = { viewBox:"0 0 24 24", fill:"none", stroke:"currentColor",
+                     strokeWidth:"2", strokeLinecap:"round", strokeLinejoin:"round", "aria-hidden":"true" };
+function IconPlus(){ return <svg {...iconProps}><path d="M12 5v14M5 12h14"/></svg>; }
+function IconSend(){ return <svg {...iconProps}>
+  <path d="M12 4v10M8.5 8.5 12 5l3.5 3.5"/>
+  <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+</svg>; }
+function IconScale(){ return <svg {...iconProps}>
+  <path d="M12 3v16"/>
+  <path d="M6 21h12"/>
+  <path d="M4 6h16"/>
+  <path d="M4 6 2 11a2.5 2.5 0 0 0 5 0z"/>
+  <path d="M20 6l2 5a2.5 2.5 0 0 1-5 0z"/>
+</svg>; }
+function IconSwap(){ return <svg {...iconProps}>
+  <path d="M4 7h15"/>
+  <path d="M15 3l4 4-4 4"/>
+  <path d="M20 17H5"/>
+  <path d="M9 13l-4 4 4 4"/>
+</svg>; }
+function IconRefresh(){ return <svg {...iconProps}>
+  <path d="M20 11A8 8 0 1 0 18.5 16"/>
+  <path d="M20 5v6h-6"/>
+</svg>; }
+
+// ---------- Штрихкоды (EAN-13 / EAN-8) ----------
+function ean13(payload){ // payload — 12 цифр
+  let s=0;
+  for (let i=0;i<12;i++) s += (+payload[i]) * (i%2===0 ? 1 : 3);
+  return payload + ((10 - s%10) % 10);
+}
+function ean8(payload){ // payload — 7 цифр
+  let s=0;
+  for (let i=0;i<7;i++) s += (+payload[i]) * (i%2===0 ? 3 : 1);
+  return payload + ((10 - s%10) % 10);
+}
+function maxOf(arr){ return arr.reduce((m,x)=>x>m?x:m, -Infinity); }
+function nextBarcode(wares){
+  const list=(wares||[]).map(w=>String(w.barcode||"").replace(/\D/g,"")).filter(b=>b.length>0);
+  const e13=list.filter(b=>b.length===12||b.length===13).map(b=>+b.slice(0,12));
+  const e8 =list.filter(b=>b.length===7||b.length===8).map(b=>+b.slice(0,7));
+  if (e13.length) return { value: ean13(String(maxOf(e13)+1)), format:"EAN13" };
+  if (e8.length)  return { value: ean8(String(maxOf(e8)+1)),  format:"EAN8" };
+  return { value: ean13("100000000001"), format:"EAN13" };
+}
+function generateBarcode(raw, wares){
+  const digits=String(raw||"").replace(/\D/g,"");
+  const L=digits.length;
+  if (L===12) return { value: ean13(digits), format:"EAN13" };
+  if (L===13) return { value: ean13(digits.slice(0,12)), format:"EAN13" };
+  if (L===7)  return { value: ean8(digits), format:"EAN8" };
+  if (L===8)  return { value: ean8(digits.slice(0,7)), format:"EAN8" };
+  if (L===0)  return nextBarcode(wares);
+  return null;
+}
+function barcodeGenEnabled(raw){
+  const L=String(raw||"").replace(/\D/g,"").length;
+  return L===0 || L===7 || L===8 || L===12 || L===13;
+}
+
+// ---------- Модальное окно создания/редактирования ----------
+function BarcodeModal({ value, format, onClose }){
+  const svgRef = useRef(null);
+  const opts = { format, width:2, height:64, displayValue:true, fontSize:16,
+                 margin:10, background:"#ffffff", lineColor:"#000000" };
+  useEffect(()=>{
+    if (window.JsBarcode && svgRef.current){
+      try{ window.JsBarcode(svgRef.current, value, opts); }
+      catch(e){ console.error(e); }
+    }
+  }, [value, format]); // eslint-disable-line
+  const triggerDownload=(blob,name)=>{
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob); a.download=name; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 1200);
+  };
+  const download=(kind)=>{
+    if (kind==="svg" && svgRef.current){
+      const clone=svgRef.current.cloneNode(true);
+      clone.setAttribute("xmlns","http://www.w3.org/2000/svg");
+      clone.setAttribute("width", svgRef.current.getAttribute("width")||"300");
+      clone.setAttribute("height", svgRef.current.getAttribute("height")||"100");
+      const blob=new Blob([clone.outerHTML], {type:"image/svg+xml;charset=utf-8"});
+      triggerDownload(blob, value+"-"+format+".svg");
+    } else if (window.JsBarcode){
+      const canvas=document.createElement("canvas");
+      window.JsBarcode(canvas, value, opts);
+      canvas.toBlob(b=>{ if(b) triggerDownload(b, value+"-"+format+".png"); }, "image/png");
+    }
+  };
+  return (
+    <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="barcode-title"
+         onClick={e=>{ if(e.target===e.currentTarget) onClose(); }}>
+      <div className="modal" style={{maxWidth:440}}>
+        <h2 id="barcode-title">Штрихкод ({format})</h2>
+        <div className="barcode-box"><svg ref={svgRef} id="barcode-svg" aria-label={value}/></div>
+        <div className="barcode-num">{value}</div>
+        <div className="modal-actions">
+          <button className="btn btn-ghost" onClick={()=>download("svg")}>Скачать SVG</button>
+          <button className="btn btn-ghost" onClick={()=>download("png")}>Скачать PNG</button>
+          <button className="btn btn-primary" onClick={onClose}>Закрыть</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WareForm({ wares, selects, initial, onSave, onCancel, saving }){
+  const [form, setForm] = useState(() => {
+    const f={};
+    for (const fd of FIELDS_ALL.concat(FIELDS_EXTRA)){
+      let v = initial && (fd.key in initial) ? initial[fd.key] : "";
+      if (fd.type==="select") v = (v===""||v===null||v===undefined) ? "-1" : String(v);
+      if (fd.key==="price") v = initial && initial.price_kop!=null ? kopToRub(initial.price_kop) : "";
+      f[fd.key]=v;
+    }
+    return f;
+  });
+  const set=(k,v)=>setForm(s=>({...s,[k]:v}));
+  const [preview, setPreview] = useState(null);
+  const openGenerator=()=>{
+    const res=generateBarcode(form.barcode, wares);
+    if (!res) return;
+    setForm(s=>({...s, barcode: res.value}));
+    setPreview(res);
+  };
+  const submit=e=>{
+    e.preventDefault();
+    const data={};
+    for (const fd of FIELDS_ALL.concat(FIELDS_EXTRA)){
+      const v=form[fd.key];
+      if (fd.type==="select"){ data[fd.key]= (v==="-1"||v==="")? null : v; }
+      else if (fd.key==="price"){ data.price_kop=rubToKop(v); }
+      else data[fd.key]= v===""? null : v;
+    }
+    onSave(data);
+  };
+  const renderField=(fd,i)=>{
+    if (fd.key==="barcode"){
+      const gen=barcodeGenEnabled(form.barcode);
+      const cellCode=shortCode(form.barcode);
+      return (
+        <div key={fd.key} className={fd.full?"full":""}>
+          <label htmlFor="fld-barcode">Штрихкод</label>
+          <div className="field-row">
+            <input id="fld-barcode" type="text" value={form.barcode||""}
+                   onChange={e=>set("barcode",e.target.value)}
+                   placeholder="7, 8, 12 или 13 цифр — или пусто для генерации"/>
+            <button type="button" className="btn btn-ghost gen-btn" disabled={!gen}
+                    onClick={openGenerator} aria-label="Сгенерировать штрихкод"
+                    title="Сгенерировать штрихкод (EAN-13 / EAN-8)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M2 5h3v14H2zM6 5h2v14H6zM9 5h1v14H9zM12 5h4v14h-4zM18 5h1v14h-1zM21 5h1v14h-1z"/>
+              </svg>
+            </button>
+          </div>
+          {cellCode && <div className="field-hint">Код ячейки весов: {cellCode}</div>}
+        </div>
+      );
+    }
+    return (
+    <div key={fd.key} className={fd.full?"full":""}>
+      <label htmlFor={"fld-"+fd.key}>{fd.label}</label>
+      {fd.type==="select" ? (
+        <select id={"fld-"+fd.key} value={form[fd.key]} autoFocus={i===0}
+                onChange={e=>set(fd.key,e.target.value)}>
+          {selects && selects[fd.key] ? Object.entries(selects[fd.key]).map(([val,label])=>(
+            <option key={val} value={val}>{label}</option>
+          )) : <option value="-1">—</option>}
+        </select>
+      ) : (
+        <input id={"fld-"+fd.key} type="text" autoFocus={i===0} value={form[fd.key]||""}
+               onChange={e=>set(fd.key,e.target.value)}/>
+      )}
+    </div>
+  );
+  };
+  return (
+    <form onSubmit={submit}>
+      <div className="grid">
+        {FIELDS_ALL.map(renderField)}
+      </div>
+      <details className="accordion">
+        <summary>Дополнительно</summary>
+        <div className="grid accordion-body">
+          {FIELDS_EXTRA.map(renderField)}
+        </div>
+      </details>
+      <div className="modal-actions">
+        <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={saving}>Отмена</button>
+        <button type="submit" className="btn btn-primary" disabled={saving}>
+          {saving ? "Сохранение…" : "Сохранить"}
+        </button>
+      </div>
+      {preview && <BarcodeModal value={preview.value} format={preview.format}
+                                onClose={()=>setPreview(null)}/>}
+    </form>
+  );
+}
+
+// ---------- Ячейки весов (CAS) ----------
+function ScalePage({ kkmWares, casWares, casStatus, loading, onReload, call, setError,
+                     swapMode, swapFirst, setSwapFirst, commandsOpen, setCommandsOpen }){
+  const [busyCell, setBusyCell] = useState(null);
+  const [panelCell, setPanelCell] = useState(null);
+  const [assignCell, setAssignCell] = useState(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [commands, setCommands] = useState(null);
+  const [commandsLoading, setCommandsLoading] = useState(false);
+
+  const plusByNumber = useMemo(()=>{
+    const m = {};
+    (casWares||[]).forEach(p=>{ m[p.number]=p; });
+    return m;
+  }, [casWares]);
+
+  const waresByCode = useMemo(()=>{
+    const m = {};
+    (kkmWares||[]).forEach(w=>{
+      const c = shortCode(w.barcode);
+      if (c) m[c]=w;
+    });
+    return m;
+  }, [kkmWares]);
+
+  const usedCodes = useMemo(()=> new Set((casWares||[]).map(p=>p.code)), [casWares]);
+
+  const assignable = useMemo(()=>{
+    return (kkmWares||[]).filter(w=>{
+      const c = shortCode(w.barcode);
+      return c && !usedCodes.has(c);
+    });
+  }, [kkmWares, usedCodes]);
+
+  const cellInfo = n=>{
+    const plu = plusByNumber[n];
+    if (!plu) return { state:"empty", number:n };
+    const ware = waresByCode[plu.code];
+    if (!ware) return { state:"orphan", number:n, plu };
+    const priceMatch = Math.abs((ware.price_kop/100) - Number(plu.price)) < 0.005;
+    const nameMatch = (ware.name||"").trim().slice(0,28) === (plu.name1||"").trim();
+    return { state: (priceMatch && nameMatch) ? "synced" : "stale", number:n, plu, ware };
+  };
+
+  const cells = useMemo(()=> Array.from({length:45}, (_,i)=>cellInfo(i+1)),
+    [plusByNumber, waresByCode]); // eslint-disable-line
+  const staleCells = cells.filter(c=>c.state==="stale");
+  const occupiedCount = cells.filter(c=>c.state!=="empty").length;
+
+  const pushToScale = async (n, ware, plu)=>{
+    setBusyCell(n); setError(null);
+    try{
+      await call("/api/scale/wares/"+plu.id, {
+        method:"PUT", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ name1: ware.name.slice(0,28), price: ware.price_kop/100 }),
+      });
+      setPanelCell(null);
+      await onReload();
+    }catch(e){ setError(e.message); } finally{ setBusyCell(null); }
+  };
+
+  // Повторно отправляет на весы то, что уже лежит в записи на сервере (без изменений) —
+  // на случай, если предыдущая upload_plu команда до устройства не дошла. Для осиротевших
+  // ячеек: своего товара в ККМ нет, поэтому пересылаем именно текущие данные весов.
+  const resendToScale = async (n, plu)=>{
+    setBusyCell(n); setError(null);
+    try{
+      await call("/api/scale/wares/"+plu.id, {
+        method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify({}),
+      });
+      setPanelCell(null);
+      await onReload();
+    }catch(e){ setError(e.message); } finally{ setBusyCell(null); }
+  };
+
+  const freeCell = async (n, plu)=>{
+    if (!window.confirm(`Освободить ячейку №${n}?`)) return;
+    setBusyCell(n); setError(null);
+    try{
+      await call("/api/scale/wares/"+plu.id, { method:"DELETE" });
+      setPanelCell(null);
+      await onReload();
+    }catch(e){ setError(e.message); } finally{ setBusyCell(null); }
+  };
+
+  const pullFromScale = async n=>{
+    setBusyCell(n); setError(null);
+    try{
+      await call(`/api/scale/wares/${n}/pull`, { method:"POST" });
+      window.alert(`Запрос отправлен. Весы пришлют текущее содержимое ячейки №${n}, `+
+                   `когда выйдут на связь — тогда нажмите «Обновить».`);
+      setPanelCell(null);
+      setAssignCell(null);
+    }catch(e){ setError(e.message); } finally{ setBusyCell(null); }
+  };
+
+  const loadCommands = async ()=>{
+    setCommandsLoading(true); setError(null);
+    try{
+      const j = await call("/api/scale/commands");
+      setCommands(j.commands);
+    }catch(e){ setError(e.message); }
+    finally{ setCommandsLoading(false); }
+  };
+
+  useEffect(()=>{ if (commandsOpen) loadCommands(); }, [commandsOpen]); // eslint-disable-line
+
+  const deleteCommand = async id=>{
+    setError(null);
+    try{
+      await call(`/api/scale/commands/${id}`, { method:"DELETE" });
+      await loadCommands();
+    }catch(e){ setError(e.message); }
+  };
+
+  const clearQueue = async ()=>{
+    const pending = (commands||[]).filter(c=>c.status==="pending");
+    if (pending.length===0) return;
+    if (!window.confirm(`Удалить ${pending.length} команд(ы) из очереди?`)) return;
+    setCommandsLoading(true); setError(null);
+    try{
+      for (const c of pending) await call(`/api/scale/commands/${c.id}`, { method:"DELETE" });
+      await loadCommands();
+    }catch(e){ setError(e.message); }
+    finally{ setCommandsLoading(false); }
+  };
+
+  const assignToCell = async (n, ware)=>{
+    const code = shortCode(ware.barcode);
+    setBusyCell(n); setError(null);
+    try{
+      await call("/api/scale/wares", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ number:n, code, name1: ware.name.slice(0,28), price: ware.price_kop/100 }),
+      });
+      setAssignCell(null);
+      await onReload();
+    }catch(e){ setError(e.message); } finally{ setBusyCell(null); }
+  };
+
+  const swapCells = async (a,b)=>{
+    const pa = plusByNumber[a], pb = plusByNumber[b];
+    if (!pa || !pb) return;
+    if (!window.confirm(`Поменять местами ячейку №${a} (${pa.name1}) и №${b} (${pb.name1})?`)) return;
+    setBusyCell(a); setError(null);
+    try{
+      await call("/api/scale/wares/"+pa.id, {
+        method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ number:b }) });
+      await call("/api/scale/wares/"+pb.id, {
+        method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ number:a }) });
+      await onReload();
+    }catch(e){ setError(e.message); } finally{ setBusyCell(null); }
+  };
+
+  const bulkSyncStale = async ()=>{
+    if (!window.confirm(`Обновить ${staleCells.length} устаревших ячеек данными из ККМ?`)) return;
+    setBulkBusy(true); setError(null);
+    try{
+      for (const c of staleCells){
+        await call("/api/scale/wares/"+c.plu.id, {
+          method:"PUT", headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({ name1: c.ware.name.slice(0,28), price: c.ware.price_kop/100 }),
+        });
+      }
+      await onReload();
+    }catch(e){ setError(e.message); } finally{ setBulkBusy(false); }
+  };
+
+  const onCellClick = c=>{
+    if (swapMode){
+      if (c.state==="empty") return;
+      if (swapFirst===null){ setSwapFirst(c.number); return; }
+      if (swapFirst===c.number){ setSwapFirst(null); return; }
+      const a=swapFirst, b=c.number;
+      setSwapFirst(null);
+      swapCells(a,b);
+      return;
+    }
+    if (c.state==="empty") setAssignCell(c.number);
+    else setPanelCell(c.number);
+  };
+
+  const panel = panelCell!=null ? cells.find(c=>c.number===panelCell) : null;
+
+  return (
+    <div className="card scale-card">
+      {casStatus && (
+        <div className="status-line" style={{marginBottom:14}}>
+          <span className={"status-dot" + (casStatus.online ? "" : " status-dot-offline")} aria-hidden="true"></span>
+          Последний коннект: {fmtDateTime(casStatus.last_seen)}
+        </div>
+      )}
+      <div className="scale-toolbar">
+        <div>
+          <h2>Ячейки весов</h2>
+          <span className="count">
+            Занято {occupiedCount} из 45{staleCells.length>0 && `, устарело: ${staleCells.length}`}
+          </span>
+        </div>
+        {staleCells.length>0 && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={bulkSyncStale} disabled={bulkBusy}>
+            {bulkBusy ? "Обновляю…" : `Обновить устаревшие (${staleCells.length})`}
+          </button>
+        )}
+      </div>
+
+      {loading && !casWares ? (
+        <div className="spinner"><span className="spinner-ring" aria-hidden="true"></span>Загрузка…</div>
+      ) : (
+        <div className="cell-grid">
+          {cells.map(c=>(
+            <button key={c.number} type="button"
+                    className={"cell cell-"+c.state + (swapFirst===c.number ? " cell-selected" : "")}
+                    onClick={()=>onCellClick(c)} disabled={busyCell===c.number}>
+              <span className="cell-num">№{c.number}</span>
+              {c.state==="empty" ? (
+                <span className="cell-hint">Назначить</span>
+              ) : (
+                <>
+                  <span className="cell-name">{c.ware ? c.ware.name : c.plu.name1}</span>
+                  <span className="cell-price">{Number(c.plu.price).toFixed(2)}</span>
+                  <span className="cell-status" aria-hidden="true">
+                    {c.state==="synced" && "✓"}{c.state==="stale" && "⚠"}{c.state==="orphan" && "?"}
+                  </span>
+                </>
+              )}
+              {busyCell===c.number && <span className="spinner-ring cell-spinner" aria-hidden="true"></span>}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {panel && (
+        <div className="modal-back" role="dialog" aria-modal="true"
+             onClick={e=>{ if(e.target===e.currentTarget) setPanelCell(null); }}>
+          <div className="modal" style={{maxWidth:560}}>
+            <h2>Ячейка №{panel.number}</h2>
+            {panel.ware ? (
+              <>
+                <p>Товар в ККМ: <b>{panel.ware.name}</b>, {kopToRub(panel.ware.price_kop)} ₽</p>
+                <p>На весах: <b>{panel.plu.name1}</b>, {Number(panel.plu.price).toFixed(2)} ₽</p>
+                <p>Код: <b>{panel.plu.code}</b> <span className="muted">(он же штрихкод товара в ККМ)</span></p>
+                {panel.state==="stale" &&
+                  <p className="muted">Данные разошлись — нажмите «Обновить», чтобы переписать весы.</p>}
+                <div className="modal-actions">
+                  <button className="btn btn-ghost" onClick={()=>setPanelCell(null)}>Закрыть</button>
+                  <button className="btn btn-ghost" onClick={()=>pullFromScale(panel.number)}
+                          disabled={busyCell===panel.number} title="Запросить у весов текущее содержимое ячейки">
+                    Загрузить из весов</button>
+                  <button className="btn btn-danger-ghost" onClick={()=>freeCell(panel.number, panel.plu)}>
+                    Освободить</button>
+                  <button className="btn btn-primary" onClick={()=>pushToScale(panel.number, panel.ware, panel.plu)}
+                          title="Отправить данные из ККМ на весы ещё раз — на случай, если устройство их не получило">
+                    Обновить</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p>На весах: <b>{panel.plu.name1}</b>, {Number(panel.plu.price).toFixed(2)} ₽</p>
+                <p>Код: <b>{panel.plu.code}</b> <span className="muted">(он же штрихкод товара в ККМ)</span></p>
+                <p className="muted">Товар с таким кодом не найден в ККМ — ячейка осиротела.</p>
+                <div className="modal-actions">
+                  <button className="btn btn-ghost" onClick={()=>setPanelCell(null)}>Закрыть</button>
+                  <button className="btn btn-ghost" onClick={()=>pullFromScale(panel.number)}
+                          disabled={busyCell===panel.number} title="Запросить у весов текущее содержимое ячейки">
+                    Загрузить из весов</button>
+                  <button className="btn btn-danger-ghost" onClick={()=>freeCell(panel.number, panel.plu)}>
+                    Освободить</button>
+                  <button className="btn btn-primary" onClick={()=>resendToScale(panel.number, panel.plu)}
+                          title="Отправить текущие данные весов ещё раз — на случай, если устройство их не получило">
+                    Обновить</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {assignCell!=null && (
+        <div className="modal-back" role="dialog" aria-modal="true"
+             onClick={e=>{ if(e.target===e.currentTarget) setAssignCell(null); }}>
+          <div className="modal" style={{maxWidth:480}}>
+            <h2>Назначить товар на ячейку №{assignCell}</h2>
+            {assignable.length===0 ? (
+              <p className="muted">
+                Нет товаров с коротким штрихкодом (1–6 цифр), ещё не занятых другой ячейкой.
+                Проставьте штрихкод в карточке товара в ККМ.
+              </p>
+            ) : (
+              <div className="assign-list">
+                {assignable.map(w=>(
+                  <button key={w.id} type="button" className="assign-item"
+                          disabled={busyCell===assignCell}
+                          onClick={()=>assignToCell(assignCell, w)}>
+                    <span>{w.name}</span>
+                    <span className="muted">код {shortCode(w.barcode)} · {kopToRub(w.price_kop)} ₽</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="modal-actions">
+              <button className="btn btn-ghost" onClick={()=>setAssignCell(null)}>Отмена</button>
+              <button className="btn btn-ghost" onClick={()=>pullFromScale(assignCell)}
+                      disabled={busyCell===assignCell} title="Запросить у весов текущее содержимое ячейки">
+                Загрузить из весов</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {commandsOpen && (
+        <div className="modal-back" role="dialog" aria-modal="true"
+             onClick={e=>{ if(e.target===e.currentTarget) setCommandsOpen(false); }}>
+          <div className="modal" style={{maxWidth:560}}>
+            <h2>Очередь команд весам</h2>
+            {commandsLoading && !commands ? (
+              <div className="spinner"><span className="spinner-ring" aria-hidden="true"></span>Загрузка…</div>
+            ) : !commands || commands.length===0 ? (
+              <p className="muted">Очередь пуста.</p>
+            ) : (
+              <div className="cmd-list">
+                {commands.map(c=>{
+                  const { label, detail } = describeCommand(c.command);
+                  return (
+                    <div key={c.id} className="cmd-row">
+                      <div className="cmd-row-main">
+                        <span className="cmd-row-title">{label}{detail && " — "+detail}</span>
+                        <span className="cmd-row-meta">{fmtDateTime(c.created_at)}</span>
+                      </div>
+                      <span className={"cmd-status cmd-status-"+c.status}>{c.status}</span>
+                      <button type="button" className="btn btn-danger-ghost btn-sm"
+                              onClick={()=>deleteCommand(c.id)}>Удалить</button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <div className="modal-actions">
+              <button className="btn btn-ghost" onClick={()=>setCommandsOpen(false)}>Закрыть</button>
+              {commands && commands.some(c=>c.status==="pending") && (
+                <button className="btn btn-danger-ghost" onClick={clearQueue} disabled={commandsLoading}>
+                  Очистить очередь</button>
+              )}
+              <button className="btn btn-ghost" onClick={loadCommands} disabled={commandsLoading}>
+                {commandsLoading ? "Обновляю…" : "Обновить"}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- Экран авторизации ----------
+function LoginScreen({ onSuccess }){
+  const [login, setLogin] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const submit = async e=>{
+    e.preventDefault();
+    setBusy(true); setError(null);
+    try{
+      const r = await fetch("/api/login", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ login, password }),
+      });
+      const j = await r.json().catch(()=>({ok:false,error:"Некорректный ответ сервера"}));
+      if (!j.ok) throw new Error(j.error || "Не удалось войти");
+      onSuccess();
+    }catch(e){ setError(e.message); }
+    finally{ setBusy(false); }
+  };
+  return (
+    <div className="auth-screen">
+      <form className="card auth-card" onSubmit={submit}>
+        <h1>Товары ККМ</h1>
+        <p className="muted" style={{margin:"0 0 18px"}}>Войдите, чтобы продолжить</p>
+        {error && <div className="error" role="alert">{error}</div>}
+        <div className="field">
+          <label htmlFor="auth-login">Логин</label>
+          <input id="auth-login" type="text" value={login} autoFocus
+                 autoComplete="username" onChange={e=>setLogin(e.target.value)}/>
+        </div>
+        <div className="field" style={{marginTop:12}}>
+          <label htmlFor="auth-password">Пароль</label>
+          <input id="auth-password" type="password" value={password}
+                 autoComplete="current-password" onChange={e=>setPassword(e.target.value)}/>
+        </div>
+        <button type="submit" className="btn btn-primary" disabled={busy}
+                style={{width:"100%", marginTop:18}}>
+          {busy && <span className="spinner-ring" aria-hidden="true"></span>}
+          {busy ? "Вход…" : "Войти"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+// ---------- Главное приложение ----------
+function App(){
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [data, setData] = useState(null);
+  const [info, setInfo] = useState({});
+  const [tasks, setTasks] = useState([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [modal, setModal] = useState(null); // {mode:'create'} | {mode:'edit', item}
+  const [saving, setSaving] = useState(false);
+  const [view, setView] = useState("wares"); // "wares" | "scale"
+  const [casWares, setCasWares] = useState(null);
+  const [casStatus, setCasStatus] = useState(null);
+  const [casLoading, setCasLoading] = useState(false);
+  const [swapMode, setSwapMode] = useState(false);
+  const [swapFirst, setSwapFirst] = useState(null);
+  const [commandsOpen, setCommandsOpen] = useState(false);
+
+  const toggleSwapMode = ()=>{ setSwapMode(v=>!v); setSwapFirst(null); };
+
+  useEffect(()=>{
+    if (view!=="scale"){ setSwapMode(false); setSwapFirst(null); setCommandsOpen(false); }
+  }, [view]);
+
+  useEffect(()=>{
+    fetch("/api/session").then(r=>r.json()).then(j=>{
+      setAuthenticated(!!(j && j.authenticated));
+    }).catch(()=>setAuthenticated(false))
+      .finally(()=>setAuthChecked(true));
+  }, []);
+
+  const onUnauthorized = ()=>{
+    setAuthenticated(false);
+    setData(null);
+    setCasWares(null);
+    setCasStatus(null);
+  };
+
+  const logout = async ()=>{
+    try{ await fetch("/api/logout", { method:"POST" }); }catch(e){}
+    onUnauthorized();
+  };
+
+  const load = async (force=false)=>{
+    setLoading(true); setError(null);
+    try{
+      const [w, d] = await Promise.all([
+        fetch("/api/wares" + (force ? "?refresh=1" : "")),
+        fetch("/api/device"),
+      ]);
+      if (w.status===401 || d.status===401){ onUnauthorized(); return; }
+      const jw = await w.json();
+      if (!jw.ok) throw new Error(jw.error||"Ошибка загрузки");
+      const jd = await d.json();
+      setData(jw); setInfo(jd.info||{}); setTasks(jd.tasks||[]);
+    }catch(e){ setError(e.message); }
+    finally{ setLoading(false); }
+  };
+
+  useEffect(()=>{ if (authenticated) load(); }, [authenticated]); // eslint-disable-line
+
+  const loadScale = async ()=>{
+    setCasLoading(true); setError(null);
+    try{
+      const [w, st] = await Promise.all([
+        fetch("/api/scale/wares"),
+        fetch("/api/scale/status"),
+      ]);
+      if (w.status===401 || st.status===401){ onUnauthorized(); return; }
+      const jw = await w.json().catch(()=>({ok:false,error:"Некорректный ответ"}));
+      if (!jw.ok) throw new Error(jw.error||"Ошибка загрузки весов");
+      const jst = await st.json().catch(()=>({ok:false,error:"Некорректный ответ"}));
+      setCasWares(jw.wares);
+      setCasStatus(jst.ok ? jst.status : null);
+    }catch(e){ setError(e.message); }
+    finally{ setCasLoading(false); }
+  };
+
+  useEffect(()=>{
+    if (view==="scale" && authenticated){
+      if (!data) load();
+      if (casWares===null) loadScale();
+    }
+  }, [view, authenticated]); // eslint-disable-line
+
+  useEffect(()=>{
+    if (!modal) return;
+    const onKey = e=>{ if (e.key==="Escape" && !saving) setModal(null); };
+    window.addEventListener("keydown", onKey);
+    return ()=>window.removeEventListener("keydown", onKey);
+  }, [modal, saving]);
+
+  const call = async (url, opts)=>{
+    const r = await fetch(url, opts);
+    if (r.status===401){ onUnauthorized(); throw new Error("Сессия истекла — войдите снова."); }
+    const j = await r.json().catch(()=>({ok:false,error:"Некорректный ответ"}));
+    if (!j.ok) throw new Error(j.error||"Операция не выполнена");
+    return j;
+  };
+
+  const create = async data_=>{
+    const code = data_.code;
+    if (code && data.wares.some(w=>String(w.code)===String(code))){
+      setError("Товар с кодом «"+code+"» уже существует. Код должен быть уникальным.");
+      return;
+    }
+    setSaving(true); setError(null);
+    try{
+      await call("/api/wares", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ data: data_ }),
+      });
+      setModal(null);
+      // Форсируем реальный рефреш: новый товар ещё не в кэше, но детали
+      // будут запрошены только для него — для остальных кэш переиспользуется.
+      await load(true);
+    }catch(e){ setError(e.message); } finally{ setSaving(false); }
+  };
+  const update = async (item, data_)=>{
+    const code = data_.code;
+    if (code && data.wares.some(w=>String(w.id)!==String(item.id) && String(w.code)===String(code))){
+      setError("Товар с кодом «"+code+"» уже существует у другого товара. Код должен быть уникальным.");
+      return;
+    }
+    setSaving(true); setError(null);
+    try{
+      await call("/api/wares/"+item.id, {
+        method:"PUT", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ data: data_ }),
+      });
+      // Точечно перечитываем только изменённую запись — без перезагрузки всего списка.
+      const j = await call("/api/wares/"+item.id);
+      setData(d=>({ ...d, wares: d.wares.map(w=> String(w.id)===String(item.id) ? j.ware : w) }));
+      setModal(null);
+    }catch(e){ setError(e.message); } finally{ setSaving(false); }
+  };
+  const del = async item=>{
+    if (!window.confirm("Удалить товар «"+(item.name||item.code)+"»?")) return;
+    setError(null);
+    try{
+      await call("/api/wares/"+item.id, { method:"DELETE" });
+      // Товар удалён — просто убираем его из локального списка, без перезагрузки остальных.
+      setData(d=>({ ...d, wares: d.wares.filter(w=> String(w.id)!==String(item.id)) }));
+    }catch(e){ setError(e.message); }
+  };
+  const send = async ()=>{
+    if (!window.confirm("Отправить ВСЕ позиции из таблицы в кассу? "+
+                        "Эта операция запишет данные на ККТ.")) return;
+    setError(null);
+    try{
+      await call("/api/wares/send", { method:"POST" });
+      window.alert("Запрос на отправку в кассу выполнен.");
+      await load();
+    }catch(e){ setError(e.message); }
+  };
+  const refreshTasks = async ()=>{
+    setError(null);
+    try{
+      const r = await fetch("/api/device");
+      if (r.status===401){ onUnauthorized(); return; }
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error||"Ошибка");
+      setInfo(j.info||{}); setTasks(j.tasks||[]);
+    }catch(e){ setError(e.message); }
+  };
+  const taskAct = async (task, action)=>{
+    if (action==="delete" && !window.confirm("Удалить задачу журнала «"+(task.name||task.id)+"»?")) return;
+    setError(null);
+    try{
+      await call("/api/tasks/"+action+"/"+task.id, { method:"POST" });
+      await refreshTasks();
+    }catch(e){ setError(e.message); }
+  };
+
+  const wares = useMemo(()=>{
+    if (!data) return [];
+    const q = search.trim().toLowerCase();
+    if (!q) return data.wares;
+    return data.wares.filter(w=>
+      (w.name&&w.name.toLowerCase().includes(q)) ||
+      (w.code&&w.code.toLowerCase().includes(q)) ||
+      (w.barcode&&String(w.barcode).includes(q)));
+  }, [data, search]);
+
+  const wf = data?.ware_fields || {};
+  const ws = data?.ware_selects || {};
+
+  if (!authChecked) {
+    return <div className="auth-screen"><div className="spinner">
+      <span className="spinner-ring" aria-hidden="true"></span>Проверка сессии…
+    </div></div>;
+  }
+  if (!authenticated) {
+    return <LoginScreen onSuccess={()=>setAuthenticated(true)}/>;
+  }
+
+  return (
+    <div>
+      <div className="card appbar">
+        <nav className="appbar-row site-nav" aria-label="Главное меню">
+          <div className="site-nav-brand">
+            <h1>Товары ККМ</h1>
+            {data && <span className="count" aria-live="polite">{data.wares.length} товаров</span>}
+          </div>
+          <div className="site-nav-links">
+            <button type="button" className={"nav-link" + (view==="wares" ? " nav-link-active" : "")}
+                    onClick={()=>setView("wares")}>Касса</button>
+            <button type="button" className={"nav-link" + (view==="scale" ? " nav-link-active" : "")}
+                    onClick={()=>setView("scale")}>Весы</button>
+            {view==="wares" ? (
+              <>
+                <button type="button" className="nav-link" onClick={()=>load(true)}
+                        disabled={loading} title="Загрузить с сервера ККМ">
+                  {loading && <span className="spinner-ring" aria-hidden="true"></span>}
+                  {loading? "Загрузка…" : "Загрузить"}
+                </button>
+                <button type="button" className="nav-link" onClick={()=>setModal({mode:"create"})}
+                        disabled={!data || loading}>Добавить</button>
+                <button type="button" className="nav-link nav-link-warn" onClick={send}
+                        disabled={!data || loading}
+                        title="Отправить все позиции из таблицы в кассу — запишет данные на ККТ">
+                  Отправить в кассу</button>
+              </>
+            ) : (
+              <>
+                <button type="button" className={"nav-link" + (swapMode ? " nav-link-active" : "")}
+                        onClick={toggleSwapMode}>
+                  {swapMode ? (swapFirst!=null ? `Ячейка №${swapFirst} — выберите вторую` : "Отменить обмен")
+                            : "Поменять местами"}
+                </button>
+                <button type="button" className="nav-link" onClick={loadScale} disabled={casLoading}
+                        title="Обновить ячейки весов с сервера">
+                  {casLoading && <span className="spinner-ring" aria-hidden="true"></span>}
+                  {casLoading? "Обновляю…" : "Обновить"}
+                </button>
+                <button type="button" className="nav-link" onClick={()=>setCommandsOpen(true)}>
+                  Очередь команд</button>
+              </>
+            )}
+            <button type="button" className="nav-link nav-link-danger" onClick={logout}>Выход</button>
+          </div>
+        </nav>
+        {view==="wares" && (
+        <div className="appbar-row toolbar">
+          <input className="search" type="text" value={search} onChange={e=>setSearch(e.target.value)}
+                 aria-label="Поиск" placeholder="Поиск по названию, коду, ШК…"/>
+          {data && (
+            <span className="count" aria-live="polite">
+              {search.trim() ? `Показано ${wares.length} из ${data.wares.length}` : `Всего: ${data.wares.length}`}
+            </span>
+          )}
+        </div>
+        )}
+      </div>
+
+      {error && <div className="error" role="alert">{error}</div>}
+
+      {view==="scale" ? (
+        <ScalePage kkmWares={data?.wares||[]} casWares={casWares} casStatus={casStatus} loading={casLoading}
+                   onReload={loadScale} call={call} setError={setError}
+                   swapMode={swapMode} swapFirst={swapFirst} setSwapFirst={setSwapFirst}
+                   commandsOpen={commandsOpen} setCommandsOpen={setCommandsOpen}/>
+      ) : (
+      <>
+      <div className="card" style={{marginBottom:16}}>
+        <div style={{padding:14}}>
+          <dl className="device-info" style={{marginBottom:12}}>
+            {["Модель","Заводской №","Регистрационный №","Конфигурация ПО","Подписка активна до"].map(k=>(
+              info[k] ? <div key={k}><dt>{k}</dt><dd>{info[k]}</dd></div> : null
+            ))}
+          </dl>
+          {info["Связь"] && (
+            <div className="status-line" style={{marginBottom:14}}>
+              <span className="status-dot" aria-hidden="true"></span>
+              Последняя связь с кассой: {info["Связь"]}
+            </div>
+          )}
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
+            <h4 style={{margin:0}}>Журнал задач</h4>
+            <button className="btn btn-ghost btn-sm" onClick={refreshTasks}>Обновить журнал</button>
+          </div>
+          <div className="table-scroll">
+          <table aria-label="Журнал задач">
+            <thead><tr><th scope="col">Задача</th><th scope="col">Дата</th><th scope="col">Статус</th><th scope="col">Действия</th></tr></thead>
+            <tbody>
+              {tasks.map(t=>(
+                <tr key={t.id}>
+                  <td>{t.name}</td><td>{t.date}</td>
+                  <td><span className="badge">{t.status}</span></td>
+                  <td className="actions">
+                    {t.actions.some(a=>a.action==="pause") && (
+                      <button className="btn btn-ghost btn-sm" onClick={()=>taskAct(t,"pause")}>Пауза</button>
+                    )}
+                    {t.actions.some(a=>a.action==="delete") && (
+                      <button className="btn btn-danger-ghost btn-sm" onClick={()=>taskAct(t,"delete")}>Удалить</button>
+                    )}
+                    {t.actions.length===0 && <span className="muted">—</span>}
+                  </td>
+                </tr>
+              ))}
+              {tasks.length===0 && <tr><td colSpan="4" className="muted">Задач в журнале нет</td></tr>}
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </div>
+
+      <div className="card wares-card">
+        {loading ? <div className="spinner"><span className="spinner-ring" aria-hidden="true"></span>Загрузка…</div> :
+         !data ? <div className="spinner">Нажмите «Загрузить»</div> :
+        <div className="table-scroll">
+        <table className="wares" aria-label="Товары устройства">
+          <thead><tr>
+            <th scope="col">Код</th><th scope="col">Наименование</th><th scope="col">ШК</th><th scope="col" className="right">Цена</th>
+            <th scope="col">Мера</th><th scope="col"></th>
+          </tr></thead>
+          <tbody>
+            {wares.map(w=>{
+              const d=w.details||{};
+              return (
+              <tr key={w.id}>
+                <td className="num" data-label="Код">{w.code}</td>
+                <td className="wrap" data-label="Наименование" title={w.name}>{w.name||<span className="muted">—</span>}</td>
+                <td className="num" data-label="ШК">{w.barcode}</td>
+                <td className="num right" data-label="Цена">{kopToRub(w.price_kop)}</td>
+                <td data-label="Мера">{decode(ws,"measureUnit",d.measureUnit)}</td>
+                <td className="actions">
+                  <button className="btn btn-ghost btn-sm" onClick={()=>setModal({mode:"edit",item:w})}>Изменить</button>
+                  <button className="btn btn-danger-ghost btn-sm" onClick={()=>del(w)}>Удалить</button>
+                </td>
+              </tr>);
+            })}
+            {wares.length===0 && <tr><td colSpan="6" className="muted">Ничего не найдено</td></tr>}
+          </tbody>
+        </table>
+        </div>}
+      </div>
+      </>
+      )}
+
+      <nav className="mobile-actionbar" aria-label="Быстрые действия">
+        {view==="wares" ? (
+          <>
+            <button type="button" className="btn btn-primary" onClick={()=>setModal({mode:"create"})}
+                    disabled={!data || loading}>
+              <IconPlus/>Добавить
+            </button>
+            <button type="button" className="btn btn-warn" onClick={send} disabled={!data || loading}
+                    title="Отправить все позиции из таблицы в кассу — запишет данные на ККТ">
+              <IconSend/>В кассу
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className={"btn " + (swapMode ? "btn-primary" : "btn-ghost")}
+                    onClick={toggleSwapMode}>
+              <IconSwap/>Переместить
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={loadScale} disabled={casLoading}>
+              <IconRefresh/>Обновить
+            </button>
+          </>
+        )}
+        <button type="button" className={"btn " + (view==="scale" ? "btn-primary" : "btn-ghost")}
+                onClick={()=>setView(view==="scale" ? "wares" : "scale")}>
+          <IconScale/>{view==="scale" ? "Касса" : "Весы"}
+        </button>
+      </nav>
+
+      {modal && (
+        <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="modal-title"
+             onClick={e=>{ if(e.target===e.currentTarget && !saving) setModal(null); }}>
+          <div className="modal">
+            <h2 id="modal-title">{modal.mode==="create" ? "Добавить товар" : "Изменить товар — "+(modal.item.name||modal.item.code)}</h2>
+            {modal.mode==="edit" ? (
+              <WareForm wares={data.wares} selects={ws}
+                initial={{...modal.item.details, code:modal.item.code, name:modal.item.name,
+                          barcode:modal.item.barcode, price_kop:modal.item.price_kop}}
+                onSave={d=>update(modal.item,d)} onCancel={()=>setModal(null)} saving={saving}/>
+            ) : (
+              <WareForm wares={data.wares} selects={ws}
+                initial={{code:"",section:"1",typeCode:"1",undivided:"1",taxSystem:"5",taxCode:"6",measureUnit:"0"}}
+                onSave={create} onCancel={()=>setModal(null)} saving={saving}/>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>

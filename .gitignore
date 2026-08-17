@@ -1,0 +1,6 @@
+.env
+wares_*.json
+cas
+__pycache__
+.claude
+.dockerignore
