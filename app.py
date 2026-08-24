@@ -28,6 +28,19 @@ except ImportError:
 import incotex_lk
 import cas_client
 
+
+def _startup_banner():
+    """Пишет версию в stderr при старте воркера — видно в docker logs."""
+    sys.stderr.write(
+        "incotex_lk: version=%s auto_relogin_403=%s\n"
+        % (getattr(incotex_lk, "__version__", "unknown"),
+           hasattr(incotex_lk.IncotexLk, "_request"))
+    )
+    sys.stderr.flush()
+
+
+_startup_banner()
+
 app = Flask(__name__, static_folder=None)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 

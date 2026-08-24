@@ -48,6 +48,10 @@ DUP_MODE_UPDATE = "update"  # вставка с обновлением
 
 LOG = logging.getLogger("incotex_lk")
 
+__version__ = "2.1.0"
+print("incotex_lk: версия %s (проверьте, что она актуальна в контейнере)" % __version__,
+      flush=True)
+
 
 class LoginError(Exception):
     pass
@@ -204,6 +208,33 @@ class IncotexLk:
         return True
 
     # ------------------------------------------------------------------ #
+    # Запросы с авто-ре-логином при Forbidden (403)
+    # ------------------------------------------------------------------ #
+    def _request(self, method: str, url: str, retried: bool = False, **kwargs):
+        """
+        Выполняет HTTP-запрос через сессию. Если сервер отвечает 403 Forbidden
+        (сессия протухла на стороне incotexkkm.ru), принудительно выполняет
+        повторный вход и один раз повторяет запрос.
+        """
+        try:
+            resp = self.session.request(method, url, **kwargs)
+        except requests.HTTPError as exc:
+            if (not retried and exc.response is not None
+                    and exc.response.status_code == 403):
+                return self._relogin_and_retry(method, url, **kwargs)
+            raise
+        if resp.status_code == 403 and not retried:
+            return self._relogin_and_retry(method, url, **kwargs)
+        return resp
+
+    def _relogin_and_retry(self, method: str, url: str, **kwargs):
+        """Сбрасывает сессию, входит заново и повторяет запрос один раз."""
+        LOG.warning("Получен 403 Forbidden — принудительный повторный вход и повтор запроса")
+        self.logged_in = False
+        self.login()
+        return self._request(method, url, retried=True, **kwargs)
+
+    # ------------------------------------------------------------------ #
     # Прайс-лист (база товаров)
     # ------------------------------------------------------------------ #
     def _ensure_login(self):
@@ -347,7 +378,7 @@ class IncotexLk:
             labels  — dict поле -> подпись (расшифровка названия);
             options — dict поле -> {код: текст} для select-полей.
         """
-        resp = self.session.get(self._url("/device/wares/edit/ajax/" + str(wid)))
+        resp = self._request("GET", self._url("/device/wares/edit/ajax/" + str(wid)))
         resp.raise_for_status()
         return self._parse_edit_form(resp.text)
 
@@ -452,7 +483,7 @@ class IncotexLk:
 
     def get_edit_form(self, wid) -> str:
         """Возвращает HTML формы редактирования товара."""
-        resp = self.session.get(self._url("/device/wares/edit/ajax/" + str(wid)))
+        resp = self._request("GET", self._url("/device/wares/edit/ajax/" + str(wid)))
         resp.raise_for_status()
         return resp.text
 
@@ -460,18 +491,18 @@ class IncotexLk:
         """Обновляет товар. data — поля в ключах JSON (code, name, price_kop, ...)."""
         action, payload = self._form_ctx(self.get_edit_form(wid))
         self._apply_ware_overrides(payload, data)
-        resp = self.session.post(self._url(action), data=payload)
+        resp = self._request("POST", self._url(action), data=payload)
         resp.raise_for_status()
         return self._check_form_result(resp.text)
 
     def create_ware(self, device_url: str, data: dict) -> bool:
         """Добавляет товар на устройство. data — поля в ключах JSON."""
         did = self._device_id(device_url)
-        resp = self.session.get(self._url("/device/wares/add/ajax/" + did))
+        resp = self._request("GET", self._url("/device/wares/add/ajax/" + did))
         resp.raise_for_status()
         action, payload = self._form_ctx(resp.text)
         self._apply_ware_overrides(payload, data)
-        r = self.session.post(self._url(action), data=payload)
+        r = self._request("POST", self._url(action), data=payload)
         r.raise_for_status()
         return self._check_form_result(r.text)
 
@@ -488,7 +519,7 @@ class IncotexLk:
                 break
             visited.add(current)
 
-            page = self.session.get(self._url(current))
+            page = self._request("GET", self._url(current))
             page.raise_for_status()
             soup = BeautifulSoup(page.text, "html.parser")
             form = soup.find("form", id="wares-table-form")
@@ -502,7 +533,7 @@ class IncotexLk:
                 payload["form_tableselect[%s]" % wid] = wid
                 payload["op"] = " Удалить выделенные"
                 action = form.get("action") or current
-                resp = self.session.post(self._url(action), data=payload)
+                resp = self._request("POST", self._url(action), data=payload)
                 resp.raise_for_status()
                 if 'name="form_tableselect[%s]"' % wid in resp.text:
                     self._check_form_result(resp.text)
@@ -517,7 +548,7 @@ class IncotexLk:
 
     def send_to_cash(self, device_url: str) -> bool:
         """Отправляет все позиции из таблицы в кассу (кнопка «Отправить в кассу»)."""
-        page = self.session.get(self._url(device_url))
+        page = self._request("GET", self._url(device_url))
         page.raise_for_status()
         soup = BeautifulSoup(page.text, "html.parser")
         form = soup.find("form", id="form-wares-action")
@@ -528,7 +559,7 @@ class IncotexLk:
             payload[inp["name"]] = inp.get("value", "")
         payload["op"] = "Отправить в кассу"
         action = form.get("action") or device_url
-        resp = self.session.post(self._url(action), data=payload)
+        resp = self._request("POST", self._url(action), data=payload)
         resp.raise_for_status()
 
         # Ответ может быть полной страницей или AJAX-командой.
@@ -555,7 +586,7 @@ class IncotexLk:
         # Журнал задач и характеристики живут на базовой странице устройства,
         # поэтому URL вида …/device/<id>/wares приводим к …/device/<id>.
         base_url = self.base_url + "/device/" + self._device_id(device_url)
-        page = self.session.get(self._url(base_url))
+        page = self._request("GET", self._url(base_url))
         page.raise_for_status()
         soup = BeautifulSoup(page.text, "html.parser")
 
@@ -603,7 +634,7 @@ class IncotexLk:
             raise IncotexError("Действие «%s» недоступно для задачи %s"
                                % (action, task_id))
         url = act["url"].replace("/nojs/", "/ajax/")
-        resp = self.session.get(self._url(url))
+        resp = self._request("GET", self._url(url))
         resp.raise_for_status()
         return True
 
@@ -634,7 +665,7 @@ class IncotexLk:
                 break
             visited.add(current)
 
-            resp = self.session.get(self._url(current))
+            resp = self._request("GET", self._url(current))
             resp.raise_for_status()
             rows, soup = self._parse_wares_page(resp.text)
             result.extend(rows)
@@ -690,7 +721,7 @@ class IncotexLk:
         if "baseVer" not in price_list:
             price_list = {"baseVer": base_ver, "base": price_list.get("base", price_list)}
 
-        page = self.session.get(device_url)
+        page = self._request("GET", device_url)
         page.raise_for_status()
         soup = BeautifulSoup(page.text, "html.parser")
 
@@ -731,8 +762,8 @@ class IncotexLk:
                     data["antibot_key"] = compute_antibot_key(cfg["key"])
 
         post_url = self.base_url + action if action.startswith("/") else action
-        resp = self.session.post(post_url, data=data, files=files,
-                                 allow_redirects=True)
+        resp = self._request("POST", post_url, data=data, files=files,
+                             allow_redirects=True)
         resp.raise_for_status()
 
         if self._upload_succeeded(resp.text):
