@@ -186,6 +186,32 @@
   .cmd-status-pending { color:var(--warn-strong); }
   .cmd-status-sent { color:var(--accent-text); }
   .cmd-status-done { color:var(--text-faint); }
+  .sel-col { width:40px; padding-right:0; }
+  .sel-check { width:18px; height:18px; margin:0; vertical-align:middle; cursor:pointer; accent-color:var(--accent); }
+  tr.row-selected td { background:var(--accent-soft); }
+  tr.row-selected:hover td { background:var(--accent-soft); }
+  .label-section-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;
+                        gap:10px; margin:20px 0 8px; }
+  .label-section-head h4 { margin:0; font-size:15px; }
+  .label-bulk { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-muted); }
+  .label-list { max-height:320px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; }
+  .label-row { display:flex; align-items:center; gap:10px; padding:8px 8px 8px 12px;
+               border:1px solid var(--border); border-radius:var(--radius-sm); }
+  .label-row-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .label-row-title { font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .label-row-meta { font-size:12px; color:var(--text-faint); font-family:var(--font-mono);
+                    font-variant-numeric:tabular-nums; }
+  .label-row-warn { color:var(--warn-strong); font-family:var(--font-sans); }
+  input.copies-input { width:78px; text-align:right; padding:6px 8px; font-family:var(--font-mono); }
+  .size-row { display:flex; align-items:center; gap:8px; }
+  .size-row input { flex:1; min-width:0; text-align:right; font-family:var(--font-mono); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .chip { border:1px solid var(--border); background:var(--surface); border-radius:14px; padding:3px 10px;
+          font-size:13px; cursor:pointer; font-family:var(--font-mono); color:var(--text-muted); }
+  .chip:hover { border-color:var(--accent); color:var(--accent-text); }
+  .chip-active { border-color:var(--accent); background:var(--accent-soft); color:var(--accent-text); }
+  .tpl-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  a.btn { display:inline-flex; align-items:center; text-decoration:none; }
   @media (max-width:640px) {
     html, body { overflow-x:hidden; }
     .grid { grid-template-columns:1fr; }
@@ -235,6 +261,16 @@
                         border-top:1px solid var(--border); padding-top:10px; margin-top:4px; }
     .wares td.actions::before { content:""; }
     .wares td.actions .btn { flex:1; }
+    /* Галочка печати этикетки — в правом верхнем углу карточки */
+    .wares tr { position:relative; }
+    .wares td.sel-col { position:absolute; top:4px; right:4px; width:auto; }
+    .wares td.sel-col::before { content:none; }
+    .wares td.sel-col label { display:flex; align-items:center; justify-content:center; width:44px; height:44px; }
+    .wares td.sel-col .sel-check { width:22px; height:22px; }
+    .wares td[data-label="Наименование"] { padding-right:40px; }
+    .wares tr.row-selected { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent), var(--shadow); }
+    .wares tr.row-selected td, .wares tr.row-selected:hover td, .wares tr:hover td { background:transparent; }
+    .label-row { flex-wrap:wrap; }
   }
   @media (prefers-reduced-motion:reduce) {
     * { transition:none !important; animation:none !important; }
@@ -351,6 +387,10 @@ function IconSwap(){ return <svg {...iconProps}>
 function IconRefresh(){ return <svg {...iconProps}>
   <path d="M20 11A8 8 0 1 0 18.5 16"/>
   <path d="M20 5v6h-6"/>
+</svg>; }
+function IconTag(){ return <svg {...iconProps}>
+  <path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/>
+  <circle cx="7.5" cy="7.5" r="1.2"/>
 </svg>; }
 
 // ---------- Штрихкоды (EAN-13 / EAN-8) ----------
@@ -881,6 +921,216 @@ function ScalePage({ kkmWares, casWares, casStatus, loading, onReload, call, set
   );
 }
 
+// ---------- Печать этикеток: PDF для термопринтера (одна этикетка — одна страница) ----------
+const LABEL_PREFS_KEY = "labels-prefs";
+function readLabelPrefs(){
+  try{ return JSON.parse(localStorage.getItem(LABEL_PREFS_KEY)) || {}; }catch(e){ return {}; }
+}
+function writeLabelPrefs(p){
+  try{ localStorage.setItem(LABEL_PREFS_KEY, JSON.stringify(p)); }catch(e){}
+}
+
+function LabelsModal({ wares, selects, selection, setSelection, call, onUnauthorized, onClose }){
+  const [templates, setTemplates] = useState(null);
+  const [tid, setTid] = useState("");
+  const [size, setSize] = useState({ w:"", h:"" });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const [bulkCopies, setBulkCopies] = useState("1");
+  const fileRef = useRef(null);
+
+  const tpl = templates ? templates.find(t=>t.id===tid) : null;
+  const selected = wares.filter(w=>selection[w.id]!=null);
+  const total = selected.reduce((s,w)=>s + (parseInt(selection[w.id],10)||0), 0);
+
+  // Размер берём из сохранённых настроек, только если они были для этого же шаблона.
+  const pickTemplate = (id, list)=>{
+    const t = list.find(x=>x.id===id);
+    if (!t) return;
+    const prefs = readLabelPrefs();
+    setTid(id);
+    setSize(prefs.template===id && prefs.w && prefs.h ? { w:prefs.w, h:prefs.h }
+                                                   : { w:String(t.width), h:String(t.height) });
+  };
+
+  const loadTemplates = async prefer=>{
+    const j = await call("/api/labels/templates");
+    const list = j.templates || [];
+    setTemplates(list);
+    const prefs = readLabelPrefs();
+    const id = [prefer, prefs.template, (list.find(t=>t.default)||{}).id, (list[0]||{}).id]
+      .find(x=>x && list.some(t=>t.id===x));
+    if (id) pickTemplate(id, list); else setTid("");
+  };
+
+  useEffect(()=>{ loadTemplates().catch(e=>setErr(e.message)); }, []); // eslint-disable-line
+  useEffect(()=>{
+    const onKey = e=>{ if (e.key==="Escape" && !busy) onClose(); };
+    window.addEventListener("keydown", onKey);
+    return ()=>window.removeEventListener("keydown", onKey);
+  }, [busy]); // eslint-disable-line
+
+  const setCopies = (id, v)=>setSelection(s=>({ ...s, [id]: v.replace(/\D/g,"").slice(0,4) }));
+  const remove = id=>setSelection(s=>{ const n={...s}; delete n[id]; return n; });
+  const applyBulk = ()=>{
+    const v = String(parseInt(bulkCopies,10)||1);
+    setSelection(s=>{ const n={...s}; selected.forEach(w=>{ n[w.id]=v; }); return n; });
+  };
+
+  const upload = async e=>{
+    const f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    setErr(null);
+    try{
+      const fd = new FormData(); fd.append("file", f);
+      const j = await call("/api/labels/templates", { method:"POST", body:fd });
+      await loadTemplates(j.template.id);
+    }catch(e){ setErr(e.message); }
+  };
+  const delTemplate = async ()=>{
+    if (!tpl || !window.confirm("Удалить шаблон «"+tpl.name+"»?")) return;
+    setErr(null);
+    try{
+      await call("/api/labels/templates/"+tpl.id, { method:"DELETE" });
+      await loadTemplates();
+    }catch(e){ setErr(e.message); }
+  };
+
+  const generate = async mode=>{
+    // Окно открываем до запроса: после await браузер сочтёт его всплывающим и заблокирует.
+    const win = mode==="open" ? window.open("", "_blank") : null;
+    setBusy(true); setErr(null);
+    try{
+      const items = selected.map(w=>({
+        copies: parseInt(selection[w.id],10)||0,
+        fields: { name:w.name, code:w.code, barcode:w.barcode, price_kop:w.price_kop,
+                  measure: decode(selects,"measureUnit",(w.details||{}).measureUnit),
+                  measure_code: (w.details||{}).measureUnit },
+      }));
+      const r = await fetch("/api/labels/pdf", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ template:tid, width:Number(size.w.replace(",",".")),
+                               height:Number(size.h.replace(",",".")), items }),
+      });
+      if (r.status===401){ onUnauthorized(); throw new Error("Сессия истекла — войдите снова."); }
+      if (!r.ok){
+        const j = await r.json().catch(()=>({}));
+        throw new Error(j.error || "Не удалось сформировать PDF");
+      }
+      const url = URL.createObjectURL(await r.blob());
+      if (win) win.location.href = url;
+      else {
+        const a = document.createElement("a");
+        a.href = url; a.download = `labels-${size.w}x${size.h}.pdf`; a.click();
+      }
+      setTimeout(()=>URL.revokeObjectURL(url), 60000);
+      writeLabelPrefs({ template:tid, w:size.w, h:size.h });
+    }catch(e){ if (win) win.close(); setErr(e.message); }
+    finally{ setBusy(false); }
+  };
+
+  const sizeOk = parseFloat(size.w.replace(",","."))>0 && parseFloat(size.h.replace(",","."))>0;
+
+  return (
+    <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="labels-title"
+         onClick={e=>{ if(e.target===e.currentTarget && !busy) onClose(); }}>
+      <div className="modal">
+        <h2 id="labels-title">Печать этикеток</h2>
+        {err && <div className="error" role="alert">{err}</div>}
+
+        <div className="grid">
+          <div className="field">
+            <label htmlFor="lbl-template">Шаблон</label>
+            <select id="lbl-template" value={tid} disabled={!templates || !templates.length}
+                    onChange={e=>pickTemplate(e.target.value, templates)}>
+              {!templates && <option value="">Загрузка…</option>}
+              {templates && !templates.length && <option value="">Шаблонов нет — загрузите файл</option>}
+              {(templates||[]).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+            {tpl && tpl.description && <div className="field-hint">{tpl.description}</div>}
+          </div>
+          <div className="field">
+            <label htmlFor="lbl-w">Размер этикетки, мм (ширина × высота)</label>
+            <div className="size-row">
+              <input id="lbl-w" type="text" inputMode="decimal" value={size.w} aria-label="Ширина, мм"
+                     onChange={e=>setSize(s=>({ ...s, w:e.target.value }))}/>
+              <span className="muted">×</span>
+              <input type="text" inputMode="decimal" value={size.h} aria-label="Высота, мм"
+                     onChange={e=>setSize(s=>({ ...s, h:e.target.value }))}/>
+            </div>
+            {tpl && (
+              <div className="chips">
+                {tpl.sizes.map(([w,h])=>{
+                  const active = String(w)===size.w && String(h)===size.h;
+                  return <button key={w+"x"+h} type="button" className={"chip" + (active ? " chip-active" : "")}
+                                 onClick={()=>setSize({ w:String(w), h:String(h) })}>{w}×{h}</button>;
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="tpl-actions">
+          {tpl && <a className="btn btn-ghost btn-sm" href={"/api/labels/templates/"+tpl.id} download>
+            Скачать шаблон</a>}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={()=>fileRef.current.click()}>
+            Загрузить шаблон…</button>
+          {tpl && <button type="button" className="btn btn-danger-ghost btn-sm" onClick={delTemplate}>
+            Удалить шаблон</button>}
+          <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={upload}/>
+        </div>
+
+        <div className="label-section-head">
+          <h4>Товары: {selected.length}, этикеток: {total}</h4>
+          {selected.length>1 && (
+            <div className="label-bulk">
+              <label htmlFor="lbl-bulk">Копий каждого</label>
+              <input id="lbl-bulk" className="copies-input" type="text" inputMode="numeric" value={bulkCopies}
+                     onChange={e=>setBulkCopies(e.target.value.replace(/\D/g,"").slice(0,4))}/>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={applyBulk}>Применить</button>
+            </div>
+          )}
+        </div>
+        {selected.length===0 ? (
+          <div className="muted">Отметьте товары галочками в таблице — они появятся здесь.</div>
+        ) : (
+          <div className="label-list">
+            {selected.map(w=>(
+              <div className="label-row" key={w.id}>
+                <div className="label-row-main">
+                  <span className="label-row-title" title={w.name}>{w.name || w.code}</span>
+                  <span className="label-row-meta">
+                    {w.barcode ? "ШК "+w.barcode : <span className="label-row-warn">нет штрихкода</span>}
+                    {" · "}{kopToRub(w.price_kop)}
+                  </span>
+                </div>
+                <input className="copies-input" type="text" inputMode="numeric" value={selection[w.id]}
+                       aria-label={"Копий: "+(w.name||w.code)} onChange={e=>setCopies(w.id, e.target.value)}/>
+                <button type="button" className="btn btn-danger-ghost btn-sm" onClick={()=>remove(w.id)}
+                        aria-label={"Убрать "+(w.name||w.code)}>Убрать</button>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="field-hint" style={{marginTop:12}}>
+          Каждая этикетка — отдельная страница PDF нужного размера. В диалоге печати выберите
+          принтер этикеток и масштаб «Фактический размер» (100%).
+        </div>
+
+        <div className="modal-actions">
+          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>Закрыть</button>
+          <button type="button" className="btn btn-ghost" onClick={()=>generate("download")}
+                  disabled={busy || !tpl || !total || !sizeOk}>Скачать PDF</button>
+          <button type="button" className="btn btn-primary" onClick={()=>generate("open")}
+                  disabled={busy || !tpl || !total || !sizeOk}>
+            {busy && <span className="spinner-ring" aria-hidden="true"></span>}
+            {busy ? "Формирую…" : "Открыть для печати"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ---------- Экран авторизации ----------
 function LoginScreen({ onSuccess }){
   const [login, setLogin] = useState("");
@@ -946,6 +1196,8 @@ function App(){
   const [swapMode, setSwapMode] = useState(false);
   const [swapFirst, setSwapFirst] = useState(null);
   const [commandsOpen, setCommandsOpen] = useState(false);
+  const [labelSel, setLabelSel] = useState({}); // {id товара: число копий (строкой)}
+  const [labelsOpen, setLabelsOpen] = useState(false);
 
   const toggleSwapMode = ()=>{ setSwapMode(v=>!v); setSwapFirst(null); };
 
@@ -1113,6 +1365,19 @@ function App(){
       (w.barcode&&String(w.barcode).includes(q)));
   }, [data, search]);
 
+  const labelCount = data ? data.wares.filter(w=>labelSel[w.id]!=null).length : 0;
+  const allVisibleSelected = wares.length>0 && wares.every(w=>labelSel[w.id]!=null);
+  const toggleLabel = id=>setLabelSel(s=>{
+    const n={...s};
+    if (n[id]!=null) delete n[id]; else n[id]="1";
+    return n;
+  });
+  const toggleAllVisible = ()=>setLabelSel(s=>{
+    const n={...s};
+    wares.forEach(w=>{ if (allVisibleSelected) delete n[w.id]; else if (n[w.id]==null) n[w.id]="1"; });
+    return n;
+  });
+
   const wf = data?.ware_fields || {};
   const ws = data?.ware_selects || {};
 
@@ -1147,6 +1412,9 @@ function App(){
                 </button>
                 <button type="button" className="nav-link" onClick={()=>setModal({mode:"create"})}
                         disabled={!data || loading}>Добавить</button>
+                <button type="button" className="nav-link" onClick={()=>setLabelsOpen(true)}
+                        disabled={!data || loading} title="Печать этикеток со штрихкодами отмеченных товаров">
+                  {labelCount ? `Этикетки (${labelCount})` : "Этикетки"}</button>
                 <button type="button" className="nav-link nav-link-warn" onClick={send}
                         disabled={!data || loading}
                         title="Отправить все позиции из таблицы в кассу — запишет данные на ККТ">
@@ -1242,6 +1510,10 @@ function App(){
         <div className="table-scroll">
         <table className="wares" aria-label="Товары устройства">
           <thead><tr>
+            <th scope="col" className="sel-col">
+              <input type="checkbox" className="sel-check" checked={allVisibleSelected} onChange={toggleAllVisible}
+                     aria-label="Отметить все показанные товары для печати этикеток"/>
+            </th>
             <th scope="col">Код</th><th scope="col">Наименование</th><th scope="col">ШК</th><th scope="col" className="right">Цена</th>
             <th scope="col">Мера</th><th scope="col"></th>
           </tr></thead>
@@ -1249,7 +1521,14 @@ function App(){
             {wares.map(w=>{
               const d=w.details||{};
               return (
-              <tr key={w.id}>
+              <tr key={w.id} className={labelSel[w.id]!=null ? "row-selected" : undefined}>
+                <td className="sel-col">
+                  <label>
+                    <input type="checkbox" className="sel-check" checked={labelSel[w.id]!=null}
+                           onChange={()=>toggleLabel(w.id)}
+                           aria-label={"Печатать этикетку: "+(w.name||w.code)}/>
+                  </label>
+                </td>
                 <td className="num" data-label="Код">{w.code}</td>
                 <td className="wrap" data-label="Наименование" title={w.name}>{w.name||<span className="muted">—</span>}</td>
                 <td className="num" data-label="ШК">{w.barcode}</td>
@@ -1261,7 +1540,7 @@ function App(){
                 </td>
               </tr>);
             })}
-            {wares.length===0 && <tr><td colSpan="6" className="muted">Ничего не найдено</td></tr>}
+            {wares.length===0 && <tr><td colSpan="7" className="muted">Ничего не найдено</td></tr>}
           </tbody>
         </table>
         </div>}
@@ -1280,6 +1559,10 @@ function App(){
                     title="Отправить все позиции из таблицы в кассу — запишет данные на ККТ">
               <IconSend/>В кассу
             </button>
+            <button type="button" className="btn btn-ghost" onClick={()=>setLabelsOpen(true)}
+                    disabled={!data || loading}>
+              <IconTag/>{labelCount ? `Этикетки (${labelCount})` : "Этикетки"}
+            </button>
           </>
         ) : (
           <>
@@ -1297,6 +1580,11 @@ function App(){
           <IconScale/>{view==="scale" ? "Касса" : "Весы"}
         </button>
       </nav>
+
+      {labelsOpen && data && (
+        <LabelsModal wares={data.wares} selects={ws} selection={labelSel} setSelection={setLabelSel}
+                     call={call} onUnauthorized={onUnauthorized} onClose={()=>setLabelsOpen(false)}/>
+      )}
 
       {modal && (
         <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="modal-title"

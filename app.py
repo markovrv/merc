@@ -9,6 +9,7 @@ REST API и одностраничное приложение (React) для CRU
     python app.py --port 8000
 """
 import argparse
+import io
 import json
 import os
 import secrets
@@ -17,7 +18,7 @@ import time
 from datetime import timedelta
 from functools import wraps
 
-from flask import Flask, jsonify, request, send_from_directory, session
+from flask import Flask, jsonify, request, send_file, send_from_directory, session
 
 try:
     from dotenv import load_dotenv
@@ -27,6 +28,7 @@ except ImportError:
 
 import incotex_lk
 import cas_client
+import labels
 
 
 def _startup_banner():
@@ -204,6 +206,11 @@ def on_incotex_error(e):
 
 @app.errorhandler(cas_client.CasError)
 def on_cas_error(e):
+    return jsonify({"ok": False, "error": str(e)}), 400
+
+
+@app.errorhandler(labels.LabelError)
+def on_label_error(e):
     return jsonify({"ok": False, "error": str(e)}), 400
 
 
@@ -402,6 +409,47 @@ def api_scale_commands():
 def api_scale_commands_delete(command_id):
     get_cas_client().delete_command(command_id)
     return jsonify({"ok": True})
+
+
+# ---------- Этикетки — PDF для термопринтера по JSON-шаблону ----------
+
+@app.get("/api/labels/templates")
+@login_required
+def api_label_templates():
+    return jsonify({"ok": True, "templates": labels.list_templates()})
+
+
+@app.get("/api/labels/templates/<tid>")
+@login_required
+def api_label_template_download(tid):
+    return send_file(labels.template_file(tid), mimetype="application/json",
+                     as_attachment=True, download_name=tid + ".json")
+
+
+@app.post("/api/labels/templates")
+@login_required
+def api_label_template_upload():
+    f = request.files.get("file")
+    if not f:
+        raise labels.LabelError("Файл шаблона не передан")
+    template = labels.save_template(f.filename, f.read())
+    return jsonify({"ok": True, "template": template})
+
+
+@app.delete("/api/labels/templates/<tid>")
+@login_required
+def api_label_template_delete(tid):
+    labels.delete_template(tid)
+    return jsonify({"ok": True})
+
+
+@app.post("/api/labels/pdf")
+@login_required
+def api_labels_pdf():
+    body = request.get_json(silent=True) or {}
+    tpl = labels.load_template(body.get("template") or "")
+    pdf = labels.render_pdf(tpl, body.get("items") or [], body.get("width"), body.get("height"))
+    return send_file(io.BytesIO(pdf), mimetype="application/pdf", download_name="labels.pdf")
 
 
 def main():

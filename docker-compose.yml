@@ -10,3 +10,5 @@ services:
       - ./.env:/app/.env
       # Кэш товаров ККМ (неделя TTL) — переживает пересборку/перезапуск контейнера.
       - ./wares_cache.json:/app/wares_cache.json
+      # Шаблоны этикеток — загруженные через сайт сохраняются на хосте.
+      - ./label_templates:/app/label_templates

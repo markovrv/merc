@@ -1,4 +1,5 @@
 .env
+.env.prod-server
 wares_*.json
 cas
 __pycache__
