@@ -923,6 +923,12 @@ function ScalePage({ kkmWares, casWares, casStatus, loading, onReload, call, set
 
 // ---------- Печать этикеток: PDF для термопринтера (одна этикетка — одна страница) ----------
 const LABEL_PREFS_KEY = "labels-prefs";
+// Как в labels.py: EAN-13 из 12-13 цифр, EAN-8 из 7-8; весовые коды (1-2 символа)
+// и строки другой длины печатаются без штрихкода.
+function labelBarcodePrinted(barcode){
+  const s = String(barcode||"").trim();
+  return /^\d+$/.test(s) && [7,8,12,13].includes(s.length);
+}
 function readLabelPrefs(){
   try{ return JSON.parse(localStorage.getItem(LABEL_PREFS_KEY)) || {}; }catch(e){ return {}; }
 }
@@ -1100,8 +1106,9 @@ function LabelsModal({ wares, selects, selection, setSelection, call, onUnauthor
                 <div className="label-row-main">
                   <span className="label-row-title" title={w.name}>{w.name || w.code}</span>
                   <span className="label-row-meta">
-                    {w.barcode ? "ШК "+w.barcode : <span className="label-row-warn">нет штрихкода</span>}
-                    {" · "}{kopToRub(w.price_kop)}
+                    {w.barcode ? "ШК "+w.barcode+" · " : null}{kopToRub(w.price_kop)}
+                    {!labelBarcodePrinted(w.barcode) &&
+                      <span className="label-row-warn"> · штрихкод не печатается</span>}
                   </span>
                 </div>
                 <input className="copies-input" type="text" inputMode="numeric" value={selection[w.id]}

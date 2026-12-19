@@ -33,6 +33,7 @@ MAX_SIZE_MM = 300
 
 ELEMENT_TYPES = ("text", "barcode", "line", "rect")
 BARCODE_FORMATS = ("auto", "EAN13", "EAN8", "Code128")
+DEFAULT_DPI = 203  # разрешение типового термопринтера этикеток
 
 # Шрифт обязан содержать кириллицу — встроенные шрифты PDF её не умеют.
 # В Docker-образе ставится fonts-dejavu-core, на Windows есть Arial.
@@ -188,6 +189,9 @@ def validate_template(tpl):
     if not isinstance(tpl, dict):
         raise LabelError("Шаблон должен быть JSON-объектом")
     _check_size(tpl.get("width"), tpl.get("height"), "Шаблон")
+    _num(tpl, "dpi", "Шаблон", required=False, positive=True)
+    _num(tpl, "offsetX", "Шаблон", required=False)
+    _num(tpl, "offsetY", "Шаблон", required=False)
     sizes = tpl.get("sizes")
     if sizes is not None:
         if not isinstance(sizes, list) or not all(isinstance(s, list) and len(s) == 2 for s in sizes):
@@ -224,6 +228,7 @@ def validate_template(tpl):
             if el.get("format", "auto") not in BARCODE_FORMATS:
                 raise LabelError(f"{where}: «format» — один из {', '.join(BARCODE_FORMATS)}")
             _num(el, "textSize", where, required=False, positive=True)
+            _num(el, "maxModule", where, required=False, positive=True)
 
 
 # ---------- данные этикетки ----------
@@ -345,44 +350,69 @@ def _draw_text(c, el, text, box, scale):
             c.drawString(x, baseline, line)
 
 
-def _ean_ok(digits):
-    body, check = digits[:-1], int(digits[-1])
-    weights = (1, 3) if len(digits) == 13 else (3, 1)
+def _ean_check(body):
+    """Контрольная цифра EAN для 12 (EAN-13) или 7 (EAN-8) цифр."""
+    weights = (1, 3) if len(body) == 12 else (3, 1)
     s = sum(int(d) * weights[i % 2] for i, d in enumerate(body))
-    return (10 - s % 10) % 10 == check
+    return str((10 - s % 10) % 10)
+
+
+# Длина строки штрихкода -> формат EAN. 12 и 7 цифр — без контрольной, допишем её.
+EAN_BY_LENGTH = {13: "EAN13", 12: "EAN13", 8: "EAN8", 7: "EAN8"}
+MIN_BARCODE_LEN = 3  # 1-2 символа — код весового товара, ШК не печатается
 
 
 def _barcode_spec(value, fmt):
-    """Формат штрихкода. В auto EAN выбирается, только если значение — уже
-    готовый EAN с верной контрольной цифрой: сканер должен прочитать ровно то,
-    что записано в кассе, а не дописанную нами контрольную цифру."""
-    digits = value.isdigit()
+    """(формат, полный код) или None, если штрихкод не печатается.
+    Формат EAN выбирается по длине строки."""
+    if len(value) < MIN_BARCODE_LEN:
+        return None
+    if fmt == "Code128":
+        return fmt, value
+    n = len(value)
+    kind = EAN_BY_LENGTH.get(n) if value.isdigit() else None
     if fmt == "auto":
-        if digits and len(value) in (8, 13) and _ean_ok(value):
-            return ("EAN13" if len(value) == 13 else "EAN8"), value
-        return "Code128", value
-    if fmt in ("EAN13", "EAN8"):
-        n = 13 if fmt == "EAN13" else 8
-        if not digits or len(value) != n or not _ean_ok(value):
-            raise LabelError(f"Штрихкод «{value}» не является корректным {fmt}")
-    return fmt, value
+        if not kind:
+            return None
+    elif kind != fmt:
+        raise LabelError(f"Штрихкод «{value}» не подходит для {fmt}")
+    if n in (12, 7):
+        value += _ean_check(value)
+    elif _ean_check(value[:-1]) != value[-1]:
+        # Нарисовать другой код, чем записан в кассе, хуже, чем не печатать вовсе.
+        raise LabelError(f"Штрихкод «{value}»: неверная контрольная цифра {kind}")
+    return kind, value
 
 
-def _draw_barcode(c, el, value, box, scale):
+def _draw_barcode(c, el, value, box, scale, dpi):
     x, y, w, h = box
-    fmt, value = _barcode_spec(value, el.get("format", "auto"))
+    spec = _barcode_spec(value, el.get("format", "auto"))
+    if not spec:
+        return
+    fmt, value = spec
     show_text = el.get("text", True)
     text_size = el.get("textSize", 8) * scale
     text_h = text_size * 1.15 if show_text else 0
     bars_h = h - text_h
     if bars_h <= 0:
         raise LabelError("Штрихкод: высота рамки меньше высоты подписи")
-    d = createBarcodeDrawing(fmt, value=value, barWidth=1, barHeight=1, humanReadable=False)
-    # Короткий код не растягиваем на всю рамку — ширина модуля ограничена
-    # maxModule (мм), штрихкод центрируется.
-    sx = min(w / d.width, el.get("maxModule", 0.5) * mm * scale)
+    # Поля тишины — чистый край этикетки вокруг рамки, внутрь рамки их не кладём.
+    d = createBarcodeDrawing(fmt, value=value, barWidth=1, barHeight=1,
+                             humanReadable=False, quiet=False)
+    # Термопринтер печатает целыми точками: модуль дробной ширины (скажем, 1,9 точки)
+    # он округляет у разных полос по-разному, и сканер перестаёт читать код.
+    # Поэтому ширина модуля — целое число точек (не меньше 2), а левый край
+    # штрихкода стоит на сетке точек принтера.
+    dot = 72.0 / dpi
+    max_dots = int(el.get("maxModule", 0.5) * mm * scale / dot + 1e-6)
+    dots = min(int(w / (d.width * dot) + 1e-6), max_dots)
+    if dots < 2:
+        raise LabelError(f"Штрихкод {value} не помещается в рамку шириной "
+                         f"{w / mm:.1f} мм при {dpi} dpi — увеличьте этикетку или рамку")
+    sx = dots * dot
+    left = round((x + (w - d.width * sx) / 2) / dot) * dot
     c.saveState()
-    c.translate(x + (w - d.width * sx) / 2, y + text_h)
+    c.translate(left, y + text_h)
     c.scale(sx, bars_h / d.height)
     renderPDF.draw(d, c, 0, 0)
     c.restoreState()
@@ -404,6 +434,12 @@ def _draw_label(c, tpl, fields, W, H):
         x, y, w, h = el["x"] * sx, el["y"] * sy, el["w"] * sx, el["h"] * sy
         return x * mm, (tpl["height"] * sy - y - h) * mm, w * mm, h * mm
 
+    # Калибровка под конкретный принтер: сдвиг всего содержимого (мм, Y — вниз).
+    # Округляем до целых точек, чтобы штрихкод остался на сетке точек принтера.
+    dot = 72.0 / tpl.get("dpi", DEFAULT_DPI)
+    c.translate(round(tpl.get("offsetX", 0) * mm / dot) * dot,
+                -round(tpl.get("offsetY", 0) * mm / dot) * dot)
+
     for el in tpl["elements"]:
         if not _when_ok(el, fields):
             continue
@@ -416,7 +452,7 @@ def _draw_label(c, tpl, fields, W, H):
         elif t == "barcode":
             value = _subst(el["value"], fields).replace(" ", "")
             if value:
-                _draw_barcode(c, el, value, box(el), scale)
+                _draw_barcode(c, el, value, box(el), scale, tpl.get("dpi", DEFAULT_DPI))
         elif t == "line":
             Hs = tpl["height"] * sy
             c.line(el["x1"] * sx * mm, (Hs - el["y1"] * sy) * mm,

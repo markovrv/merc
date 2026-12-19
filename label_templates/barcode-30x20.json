@@ -2,13 +2,16 @@
   "name": "Название и штрихкод 30×20",
   "description": "Название товара и штрихкод — шаблон по умолчанию",
   "default": true,
+  "dpi": 203,
+  "offsetX": 0,
+  "offsetY": 0,
   "width": 30,
   "height": 20,
   "sizes": [[30, 20], [40, 25], [58, 30]],
   "elements": [
     { "type": "text", "value": "{name}", "x": 1, "y": 0.8, "w": 28, "h": 3.6,
       "size": 6, "align": "center", "maxLines": 1, "minSize": 5 },
-    { "type": "barcode", "value": "{barcode}", "when": "barcode", "x": 1.5, "y": 5, "w": 27, "h": 14,
+    { "type": "barcode", "value": "{barcode}", "when": "barcode", "x": 1.5, "y": 4.6, "w": 27, "h": 12.9,
       "format": "auto", "text": true, "textSize": 6 }
   ]
 }
